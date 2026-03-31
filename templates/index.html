@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crop Recommendation System</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <div class="overlay"></div>
+
+    <div class="main-container">
+        <div class="glass-card">
+            <div class="top-section">
+                <div class="icon-circle">🌱</div>
+                <h1>WEATHER BASED FARMING ADVISORY SYSTEM</h1>
+                <p>Enter soil and weather details to predict the most suitable crop.</p>
+            </div>
+
+            {% if error %}
+            <div class="error-box">
+                {{ error }}
+            </div>
+            {% endif %}
+
+            <form method="POST" action="/" id="cropForm">
+                <div class="full-width">
+                    <label for="city">City (Optional)</label>
+                    <div class="city-row">
+                        <input
+                            type="text"
+                            id="city"
+                            name="city"
+                            placeholder="Enter city to auto-fill weather"
+                            value="{{ form_data.city }}"
+                        >
+                        <button type="button" class="weather-btn" onclick="fetchWeather()">Fetch Weather</button>
+                    </div>
+                    <small class="helper-text">
+                        If city is entered, temperature, humidity, and rainfall can be filled automatically.
+                        Otherwise, enter them manually.
+                    </small>
+                </div>
+
+                <div class="input-grid">
+                    <div class="input-box">
+                        <label for="temperature">Temperature (°C)</label>
+                        <input
+                            type="number"
+                            step="0.1"
+                            id="temperature"
+                            name="temperature"
+                            placeholder="e.g. 26.5"
+                            value="{{ form_data.temperature }}"
+                            required
+                        >
+                    </div>
+
+                    <div class="input-box">
+                        <label for="humidity">Humidity (%)</label>
+                        <input
+                            type="number"
+                            step="0.1"
+                            id="humidity"
+                            name="humidity"
+                            placeholder="e.g. 75"
+                            value="{{ form_data.humidity }}"
+                            required
+                        >
+                    </div>
+
+                    <div class="input-box">
+                        <label for="rainfall">Rainfall (mm)</label>
+                        <input
+                            type="number"
+                            step="0.1"
+                            id="rainfall"
+                            name="rainfall"
+                            placeholder="e.g. 120"
+                            value="{{ form_data.rainfall }}"
+                            required
+                        >
+                    </div>
+
+                    <div class="input-box">
+                        <label for="N">Nitrogen (N)</label>
+                        <input
+                            type="number"
+                            id="N"
+                            name="N"
+                            placeholder="e.g. 90"
+                            value="{{ form_data.N }}"
+                            required
+                        >
+                    </div>
+
+                    <div class="input-box">
+                        <label for="P">Phosphorus (P)</label>
+                        <input
+                            type="number"
+                            id="P"
+                            name="P"
+                            placeholder="e.g. 42"
+                            value="{{ form_data.P }}"
+                            required
+                        >
+                    </div>
+
+                    <div class="input-box">
+                        <label for="K">Potassium (K)</label>
+                        <input
+                            type="number"
+                            id="K"
+                            name="K"
+                            placeholder="e.g. 43"
+                            value="{{ form_data.K }}"
+                            required
+                        >
+                    </div>
+
+                    <div class="input-box full-span">
+                        <label for="ph">pH Value</label>
+                        <input
+                            type="number"
+                            step="0.1"
+                            id="ph"
+                            name="ph"
+                            placeholder="e.g. 6.5"
+                            value="{{ form_data.ph }}"
+                            required
+                        >
+                    </div>
+                </div>
+
+                <button type="submit" class="predict-btn">Predict Crop</button>
+            </form>
+
+            {% if crop %}
+            <div class="result-card">
+                <div class="result-header">Prediction Result</div>
+                <h2 class="crop-name">{{ crop }}</h2>
+
+                <div class="image-wrap">
+                    <img
+                        src="{{ url_for('static', filename='crop_images/' + crop + '.jpg') }}"
+                        alt="{{ crop }}"
+                        onerror="this.style.display='none'; document.getElementById('imgFallback').style.display='flex';"
+                    >
+                    <div class="img-fallback" id="imgFallback">🌾</div>
+                </div>
+
+                <div class="tag-wrap">
+                    <span class="tag green-tag">Suitable Crop</span>
+                    <span class="tag blue-tag">AI Predicted</span>
+                </div>
+
+                <p class="result-note">
+                    Based on the entered soil nutrients and weather conditions, this crop is predicted as the most suitable option.
+                </p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <script>
+        async function fetchWeather() {
+            const city = document.getElementById("city").value.trim();
+            const temperatureInput = document.getElementById("temperature");
+            const humidityInput = document.getElementById("humidity");
+            const rainfallInput = document.getElementById("rainfall");
+
+            if (!city) {
+                alert("Please enter a city name first.");
+                return;
+            }
+
+            try {
+                const response = await fetch(`/get_weather?city=${encodeURIComponent(city)}`);
+                const data = await response.json();
+
+                if (!response.ok || data.error) {
+                    alert(data.error || "Could not fetch weather data.");
+                    return;
+                }
+
+                temperatureInput.value = data.temperature;
+                humidityInput.value = data.humidity;
+                rainfallInput.value = data.rainfall;
+            } catch (error) {
+                alert("Unable to connect to weather service.");
+            }
+        }
+
+        document.getElementById("city").addEventListener("blur", async function () {
+            const city = this.value.trim();
+            if (city.length >= 2) {
+                try {
+                    const response = await fetch(`/get_weather?city=${encodeURIComponent(city)}`);
+                    const data = await response.json();
+
+                    if (response.ok && !data.error) {
+                        document.getElementById("temperature").value = data.temperature;
+                        document.getElementById("humidity").value = data.humidity;
+                        document.getElementById("rainfall").value = data.rainfall;
+                    }
+                } catch (error) {
+                    console.log("Weather auto-fill failed.");
+                }
+            }
+        });
+    </script>
+
+</body>
+</html>
